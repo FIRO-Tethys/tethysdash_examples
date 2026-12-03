@@ -2,6 +2,12 @@ from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
 
 
 class ImageExample(TethysDashPlugin):
+    """Example of the ``image`` visualization.
+
+    ``run()`` returns the image's URL as a string. For several images in one
+    tile, see image_collection_example.py.
+    """
+
     name = "image_example"
     args = {}
     group = "Example"

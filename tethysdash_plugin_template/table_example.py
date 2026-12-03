@@ -2,6 +2,13 @@ from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
 
 
 class TableExample(TethysDashPlugin):
+    """Example of the ``table`` visualization.
+
+    ``run()`` returns ``{"title": str, "subtitle": str, "data": [...]}``, where
+    the subtitle is optional and ``data`` is a list of rows, one dict per row,
+    keyed by column name.
+    """
+
     name = "table_example"
     args = {}
     group = "Example"

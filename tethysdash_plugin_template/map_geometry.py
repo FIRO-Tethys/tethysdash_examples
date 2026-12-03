@@ -1,9 +1,9 @@
 import json
+from tethysapp.tethysdash.exceptions import VisualizationError
 from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
 import requests
 import geopandas as gpd
 import pandas as pd
-from shapely.geometry import shape
 from pyproj import Transformer
 import plotly.express as px
 
@@ -109,11 +109,20 @@ def get_label_from_value(value):
 
 
 class MapGeometryExample(TethysDashPlugin):
+    """A chart of the census blocks inside an area drawn on a map.
+
+    Pair it with map_geometry_layer.py. On a Map tile, turn on drawing and have
+    it set a variable input, e.g. "Drawn Area"; then set this plugin's
+    ``map_polygon`` arg to ``${Drawn Area}``. The variable holds
+    ``{"projection": "EPSG:3857", "geometries": [GeoJSON geometries]}``, every
+    shape drawn so far, in the map's projection.
+    """
+
     name = "map_geometry_example"
     args = {
         "map_polygon": "text",
         "pop_field": pop_fields,
-        "top_n": "text",
+        "top_n": "number",
     }  # Arguments provided from TethysDash used for processing
     group = "Example"  # Group for visualization plugin discovery
     label = "Map Geometry Example"  # Visualization plugin name
@@ -129,6 +138,20 @@ class MapGeometryExample(TethysDashPlugin):
         """
         Return plotly information
         """
+        if not isinstance(self.map_polygon, dict) or not self.map_polygon.get(
+            "geometries"
+        ):
+            # A VisualizationError's message is shown in the tile. Any other
+            # exception shows only a generic failure, so raise this one for
+            # messages meant for the dashboard's users.
+            raise VisualizationError("Draw an area on the map to chart it.")
+        try:
+            top_n = int(self.top_n)
+        except (TypeError, ValueError):
+            raise VisualizationError(
+                f"Top N must be a whole number, not {self.top_n!r}."
+            )
+
         input_crs = self.map_polygon.get("projection", "EPSG:3857")
         target_crs = "EPSG:4326"  # ArcGIS service uses WGS84
         transformer = Transformer.from_crs(input_crs, target_crs, always_xy=True)
@@ -146,7 +169,9 @@ class MapGeometryExample(TethysDashPlugin):
                         rings.append(transform_ring(r))
                 return rings
             else:
-                raise ValueError(f"Unsupported geometry type: {geom['type']}")
+                raise VisualizationError(
+                    f"Draw an area, not a {geom['type']}, to chart the blocks in it."
+                )
 
         # Transform and merge all geometries into a single list of rings
         all_rings = []
@@ -174,14 +199,16 @@ class MapGeometryExample(TethysDashPlugin):
             "f": "geojson",
         }
 
-        response = requests.get(url, params=params)
+        self.send_update("Querying census blocks in the drawn area")
+        response = requests.get(url, params=params, timeout=60)
+        response.raise_for_status()
         data = response.json()
 
         # -----------------------------
         # Load Features
         # -----------------------------
         if "features" not in data or len(data["features"]) == 0:
-            return {"type": "text", "data": "No features found in selected area."}
+            raise VisualizationError("No census blocks found in the drawn area.")
 
         gdf = gpd.GeoDataFrame.from_features(data["features"])
 
@@ -191,7 +218,7 @@ class MapGeometryExample(TethysDashPlugin):
         pop_field = self.pop_field
 
         if pop_field not in gdf.columns:
-            return {"type": "text", "data": "Population field not found."}
+            raise VisualizationError(f"The census data has no {pop_field} field.")
 
         gdf[pop_field] = pd.to_numeric(gdf[pop_field], errors="coerce").fillna(0)
 
@@ -199,7 +226,7 @@ class MapGeometryExample(TethysDashPlugin):
         # Aggregate + Chart
         # -----------------------------
         total_population = int(gdf[pop_field].sum())
-        top = gdf.sort_values(by=pop_field, ascending=False).head(self.top_n)
+        top = gdf.sort_values(by=pop_field, ascending=False).head(top_n)
 
         label_field = "NAME" if "NAME" in gdf.columns else gdf.index.astype(str)
 

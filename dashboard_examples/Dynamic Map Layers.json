@@ -1,0 +1,416 @@
+{
+  "name": "Dynamic Map Layers",
+  "description": "The examples' two dynamic map layers, one per tab: earthquakes from the USGS catalog for the chosen dates and magnitude, and the least cloudy Sentinel-2 image of an area up to a date.",
+  "accessGroups": [],
+  "unrestrictedPlacement": false,
+  "notes": "",
+  "tabs": [
+    {
+      "name": "Earthquakes",
+      "gridItems": [
+        {
+          "i": "1",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 7,
+          "source": "Text",
+          "args_string": {
+            "text": "<p>Earthquakes from the USGS catalog, fetched by a dynamic map layer plugin each time an input changes: every earthquake between the start and end dates at or above the minimum magnitude. Click an earthquake to see its details.</p>"
+          },
+          "metadata_string": {
+            "backgroundColor": "#eef2f6"
+          }
+        },
+        {
+          "i": "2",
+          "x": 0,
+          "y": 7,
+          "w": 34,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "Start Date",
+            "show_label": true,
+            "variable_options_source": "date",
+            "initial_value": "now-7D",
+            "variable_options_source.metadata": {
+              "format": "MM/dd/yyyy",
+              "showTimeInput": false
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "3",
+          "x": 34,
+          "y": 7,
+          "w": 33,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "End Date",
+            "show_label": true,
+            "variable_options_source": "date",
+            "initial_value": "now",
+            "variable_options_source.metadata": {
+              "format": "MM/dd/yyyy",
+              "showTimeInput": false
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "4",
+          "x": 67,
+          "y": 7,
+          "w": 33,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "Min Magnitude",
+            "show_label": true,
+            "variable_options_source": "dropdown",
+            "initial_value": "4.5",
+            "variable_options_source.metadata": {
+              "choices": [
+                {
+                  "label": "2.5 and over",
+                  "value": "2.5"
+                },
+                {
+                  "label": "4.5 and over",
+                  "value": "4.5"
+                },
+                {
+                  "label": "6 and over",
+                  "value": "6"
+                }
+              ]
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "5",
+          "x": 0,
+          "y": 13,
+          "w": 70,
+          "h": 41,
+          "source": "Map",
+          "args_string": {
+            "baseMap": "https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer",
+            "layers": [
+              {
+                "configuration": {
+                  "type": "VectorLayer",
+                  "props": {
+                    "name": "Earthquakes",
+                    "source": {
+                      "type": "GeoJSON",
+                      "props": {},
+                      "geojson": {
+                        "type": "FeatureCollection",
+                        "features": [],
+                        "crs": {
+                          "type": "name",
+                          "properties": {
+                            "name": "EPSG:4326"
+                          }
+                        }
+                      }
+                    },
+                    "pluginSource": {
+                      "source": "template_dynamic_map_layer_example",
+                      "args": {
+                        "start": "${Start Date}",
+                        "end": "${End Date}",
+                        "min_magnitude": "${Min Magnitude}"
+                      }
+                    }
+                  },
+                  "style": {
+                    "default": {
+                      "point": {
+                        "fill": "#fdae61",
+                        "size": 4,
+                        "stroke": "#ffffff",
+                        "strokeWidth": 1
+                      }
+                    },
+                    "rules": [
+                      {
+                        "name": "4 to 5",
+                        "geometryType": "point",
+                        "conditionField": "mag",
+                        "conditionType": ">=",
+                        "conditionValue": "4",
+                        "fill": "#f46d43",
+                        "size": 7
+                      },
+                      {
+                        "name": "5 to 6",
+                        "geometryType": "point",
+                        "conditionField": "mag",
+                        "conditionType": ">=",
+                        "conditionValue": "5",
+                        "fill": "#d73027",
+                        "size": 10
+                      },
+                      {
+                        "name": "6 and over",
+                        "geometryType": "point",
+                        "conditionField": "mag",
+                        "conditionType": ">=",
+                        "conditionValue": "6",
+                        "fill": "#a50026",
+                        "size": 14
+                      }
+                    ]
+                  },
+                  "labels": {
+                    "template": "M ${feature.mag}",
+                    "anchor": "e",
+                    "minZoom": 5
+                  }
+                },
+                "attributeAliases": {
+                  "Earthquakes": {
+                    "mag": "Magnitude",
+                    "place": "Location",
+                    "time": "Time (UTC)",
+                    "depth_km": "Depth (km)"
+                  }
+                },
+                "attributeVariables": {
+                  "Earthquakes": {
+                    "id": "Earthquake",
+                    "mag": "Magnitude",
+                    "place": "Place",
+                    "time": "Event Time",
+                    "depth_km": "Depth",
+                    "url": "Event Page"
+                  }
+                },
+                "omittedPopupAttributes": {
+                  "Earthquakes": [
+                    "id"
+                  ]
+                },
+                "legend": {
+                  "title": "Magnitude",
+                  "items": [
+                    {
+                      "label": "Under 4",
+                      "color": "#fdae61",
+                      "symbol": "circle"
+                    },
+                    {
+                      "label": "4 to 5",
+                      "color": "#f46d43",
+                      "symbol": "circle"
+                    },
+                    {
+                      "label": "5 to 6",
+                      "color": "#d73027",
+                      "symbol": "circle"
+                    },
+                    {
+                      "label": "6 and over",
+                      "color": "#a50026",
+                      "symbol": "circle"
+                    }
+                  ]
+                },
+                "tablePopupType": "both",
+                "hoverPopupAttributes": {
+                  "Earthquakes": [
+                    "mag",
+                    "place",
+                    "time"
+                  ]
+                }
+              }
+            ],
+            "layerControl": true,
+            "map_extent": {
+              "extent": "-11131949.08,2875744.62,2"
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "6",
+          "x": 70,
+          "y": 13,
+          "w": 30,
+          "h": 41,
+          "source": "Text",
+          "args_string": {
+            "text": "<h3>M ${Magnitude}: ${Place}</h3><p>${Event Time} UTC, ${Depth} km deep</p><p><a href=\"${Event Page}\" target=\"_blank\">USGS event page</a></p>"
+          },
+          "metadata_string": {
+            "border": {
+              "border": "1px solid #000000"
+            },
+            "customMessaging": {
+              "anyEmptyVariable": "Click an earthquake on the map to see its details."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sentinel-2",
+      "gridItems": [
+        {
+          "i": "1",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 7,
+          "source": "Text",
+          "args_string": {
+            "text": "<p>The least cloudy Sentinel-2 satellite image of the chosen area in the 30 days up to the image date, fetched by a dynamic map layer plugin each time an input changes. The map moves to the area you choose.</p>"
+          },
+          "metadata_string": {
+            "backgroundColor": "#eef2f6"
+          }
+        },
+        {
+          "i": "2",
+          "x": 0,
+          "y": 7,
+          "w": 34,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "Area",
+            "show_label": true,
+            "variable_options_source": "dropdown",
+            "initial_value": "-112.60,40.95,-112.30,41.20",
+            "variable_options_source.metadata": {
+              "choices": [
+                {
+                  "label": "Great Salt Lake",
+                  "value": "-112.60,40.95,-112.30,41.20"
+                },
+                {
+                  "label": "Lake Tahoe",
+                  "value": "-120.15,38.90,-119.90,39.25"
+                },
+                {
+                  "label": "Mount St. Helens",
+                  "value": "-122.30,46.10,-122.10,46.30"
+                }
+              ]
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "3",
+          "x": 34,
+          "y": 7,
+          "w": 33,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "Band",
+            "show_label": true,
+            "variable_options_source": "dropdown",
+            "initial_value": "nir",
+            "variable_options_source.metadata": {
+              "choices": [
+                {
+                  "label": "Near infrared (B08)",
+                  "value": "nir"
+                },
+                {
+                  "label": "Red (B04)",
+                  "value": "red"
+                },
+                {
+                  "label": "Green (B03)",
+                  "value": "green"
+                },
+                {
+                  "label": "Blue (B02)",
+                  "value": "blue"
+                }
+              ]
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "4",
+          "x": 67,
+          "y": 7,
+          "w": 33,
+          "h": 6,
+          "source": "Variable Input",
+          "args_string": {
+            "variable_name": "Image Date",
+            "show_label": true,
+            "variable_options_source": "date",
+            "initial_value": "now",
+            "variable_options_source.metadata": {
+              "format": "MM/dd/yyyy",
+              "showTimeInput": false
+            }
+          },
+          "metadata_string": {}
+        },
+        {
+          "i": "5",
+          "x": 0,
+          "y": 13,
+          "w": 100,
+          "h": 41,
+          "source": "Map",
+          "args_string": {
+            "baseMap": "https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer",
+            "layers": [
+              {
+                "configuration": {
+                  "type": "WebGLTile",
+                  "props": {
+                    "name": "Sentinel-2",
+                    "source": {
+                      "type": "GeoTIFF",
+                      "props": {
+                        "mask_below": "0"
+                      }
+                    },
+                    "opacity": 0.9,
+                    "pluginSource": {
+                      "source": "template_dynamic_raster_layer_example",
+                      "args": {
+                        "area": "${Area}",
+                        "date": "${Image Date}",
+                        "band": "${Band}"
+                      }
+                    },
+                    "zoomToLayerOnChange": true
+                  },
+                  "style": {
+                    "rampName": "viridis",
+                    "rampMin": "1000",
+                    "rampMax": "5000"
+                  }
+                },
+                "legend": "default"
+              }
+            ],
+            "layerControl": true,
+            "map_extent": {
+              "extent": "-12517876.74,5023410.45,10"
+            }
+          },
+          "metadata_string": {}
+        }
+      ]
+    }
+  ]
+}

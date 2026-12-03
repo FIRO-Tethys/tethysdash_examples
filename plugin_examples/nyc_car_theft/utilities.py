@@ -1,21 +1,46 @@
-from datetime import datetime, timedelta
+import json
+import os
+from datetime import datetime
+
 from sodapy import Socrata
+
+script_dir = os.path.dirname(os.path.abspath(__file__))
+extents_path = os.path.join(script_dir, "borough_extents.json")
+
+
+def load_borough_extents():
+    """Each borough's opening map view, as "x,y,zoom" in EPSG:3857."""
+    with open(extents_path) as f:
+        return json.load(f)
+
+
+def resolve_date(value):
+    """A date arg as a datetime.
+
+    TethysDash parses "date" args into datetimes, except the "Latest" preset,
+    which arrives as the string "latest". Here it means today.
+    """
+    return datetime.now() if value == "latest" else value
 
 
 def run_query(borough, start_date, end_date):
-    """Run a query to get car theft data for the specified borough and date range."""
+    """Run a query to get car theft data for the specified borough and date range.
+
+    Args:
+        borough (str): The borough name, e.g. "Bronx".
+        start_date (datetime): The first day of the range.
+        end_date (datetime): The last day of the range.
+    """
     client = Socrata("data.cityofnewyork.us", None)
 
-    start_date_object = datetime.strptime(start_date, "%m/%d/%Y")
-    end_date_object = datetime.strptime(end_date, "%m/%d/%Y")
     # Format the dates for the query
-    start_date = start_date_object.strftime("%Y-%m-%d")
-    end_date = end_date_object.strftime("%Y-%m-%d")
+    start_date = start_date.strftime("%Y-%m-%d")
+    end_date = end_date.strftime("%Y-%m-%d")
 
     # Container to hold all results that the API returns
     all_results = []
     # Form the where clause for the query to filter by borough and date range
-    where_clause = f"boro_nm='{borough.upper()}' AND cmplnt_fr_dt BETWEEN '{start_date}' AND '{end_date}'"
+    where_clause = f"boro_nm='{borough.upper()}' AND cmplnt_fr_dt BETWEEN '{start_date}' AND '{end_date}'"  # noqa: E501
 
     # Initial offset for the API query
     offset = 0

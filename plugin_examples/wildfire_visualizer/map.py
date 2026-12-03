@@ -1,58 +1,90 @@
-from intake.source import base
+from datetime import datetime, timedelta, timezone
+from io import StringIO
 import json
+import math
 import os
+
 import pandas as pd
 import requests
-import pandas as pd
-from io import StringIO
+from tethysapp.tethysdash.exceptions import VisualizationError
+from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 extents_path = os.path.join(script_dir, "country_extents.json")
+with open(extents_path) as f:
+    COUNTRY_EXTENTS = json.load(f)
+
+# The radius of the sphere Web Mercator (EPSG:3857) is drawn on, in meters.
+WEB_MERCATOR_RADIUS = 6378137
 
 
-class Map(base.DataSource):
-    container = "python"
-    version = "0.0.1"
+def mercator_to_lon_lat(x, y):
+    """Convert a Web Mercator point, in meters, to degrees of lon and lat."""
+    lon = math.degrees(x / WEB_MERCATOR_RADIUS)
+    lat = math.degrees(2 * math.atan(math.exp(y / WEB_MERCATOR_RADIUS)) - math.pi / 2)
+    return max(-180.0, min(180.0, lon)), max(-90.0, min(90.0, lat))
+
+
+class Map(TethysDashPlugin):
+    """Active fires from NASA FIRMS in and around a country, on a map.
+
+    FIRMS no longer answers requests by country, so the plugin asks for the
+    fires in the country's bounding box, which takes in some of its
+    neighbors. A country that crosses the date line has a box that spans the
+    globe. FIRMS takes 1 to 5 days for such a request, counted forward from
+    the date it is given, so the plugin starts the request early enough to
+    end on the chosen date.
+
+    ``firms_map_key`` is a secret arg: the dashboard author enters their FIRMS
+    map key (free from https://firms.modaps.eosdis.nasa.gov/api/map_key/) once
+    in the tile editor. TethysDash stores it encrypted, never saves it in the
+    dashboard or sends it to the browser, and hands it to the plugin as a
+    string. Viewers of the dashboard never see it.
+    """
+
     name = "wildfire_visualizer_map"
-    visualization_args = {
+    args = {
         "satellite": [
             {"label": "MODIS (URT+NRT)", "value": "MODIS_NRT"},
             {"label": "VIIRS NOAA-20 (URT+NRT)", "value": "VIIRS_NOAA20_NRT"},
             {"label": "VIIRS NOAA-21 (URT+NRT)", "value": "VIIRS_NOAA21_NRT"},
-            {"label": "VIIRS S-NPP (URT+NRT)", "value": "VIIRS_SNPP_NRT"},
             {"label": "LANDSAT (NRT) [US/Canada Only]", "value": "LANDSAT_NRT"},
         ],
-        "days": [str(i) for i in range(1, 11)],
+        "days": [str(i) for i in range(1, 6)],
         "date": "date",
         "color_code": ["Confidence", "Fire Radiative Power (FRP)"],
         "country": [
             {"label": name, "value": data["code"]}
-            for name, data in json.load(open(extents_path)).items()
+            for name, data in COUNTRY_EXTENTS.items()
         ],
+        "firms_map_key": "secret",
     }
-    visualization_tags = ["wildfire", "fire", "map"]
-    visualization_description = ""
-    visualization_group = "Wildfire Visualizer"
-    visualization_label = "Map"
-    visualization_type = "map"
-    _user_parameters = []
+    tags = ["wildfire", "fire", "map"]
+    description = "Active fires detected by satellite, from NASA FIRMS"
+    group = "Wildfire Visualizer"
+    label = "Map"
+    type = "map"
 
-    def __init__(
-        self, satellite, days, date, color_code, country, metadata=None, **kwargs
-    ):
-        self.satellite = satellite
-        self.days = days
-        self.date = date
-        self.color_code = color_code
-        self.country = country
-        super().__init__(metadata=metadata)
+    def run(self):
+        # Args bound to variable inputs take whatever values a viewer's request
+        # sends, and these go into the FIRMS URL, so check them first.
+        satellites = [option["value"] for option in self.args["satellite"]]
+        if self.satellite not in satellites or self.days not in self.args["days"]:
+            raise VisualizationError("Unknown satellite or number of days.")
+        extent = self.get_box_by_code()
 
-    def read(self):
-        token = os.environ["FIRMS_API_TOKEN"]
-
-        parsed_date = pd.to_datetime(self.date).date()
-        formatted_date = parsed_date.strftime("%Y-%m-%d")
-        raw_data = self.fetch_api_data(token, date=formatted_date)
+        # The "Latest" date preset arrives as the string "latest"; every other
+        # date arrives parsed into a datetime.
+        if self.date == "latest":
+            end_date = datetime.now(timezone.utc)
+        else:
+            end_date = self.date
+        # FIRMS returns the days from the date it is given onward, so start
+        # early enough that the last day is the chosen date.
+        start_date = end_date - timedelta(days=int(self.days) - 1)
+        formatted_date = start_date.strftime("%Y-%m-%d")
+        self.send_update("Requesting active fires from NASA FIRMS")
+        raw_data = self.fetch_api_data(self.firms_map_key, date=formatted_date)
         geojson_data, legend = self.convert_api_to_geojson(raw_data)
 
         wildfire_layer = {
@@ -117,28 +149,56 @@ class Map(base.DataSource):
         return {
             "baseMap": "https://server.arcgisonline.com/arcgis/rest/services/World_Topo_Map/MapServer",
             "layers": [wildfire_layer],
-            "map_extent": {"extent": self.get_box_by_code()},
+            "map_extent": {"extent": extent},
             "layerControl": True,
         }
 
-    def get_box_by_code(self):
-        country_extents = json.load(open(extents_path))
-        for country, info in country_extents.items():
+    def get_country_box(self):
+        """The country's bounding box, in Web Mercator meters."""
+        for info in COUNTRY_EXTENTS.values():
             if info["code"] == self.country:
-                return ",".join(str(x) for x in info["box"])
+                return info["box"]
+        raise VisualizationError(f"Unknown country code: {self.country}")
 
-    def fetch_api_data(self, token, date):
-        url = f"https://firms.modaps.eosdis.nasa.gov/api/country/csv/{token}/{self.satellite}/{self.country}/{self.days}/{date}"
+    def get_box_by_code(self):
+        return ",".join(str(x) for x in self.get_country_box())
+
+    def get_firms_area(self):
+        """The country's box as FIRMS takes it: west,south,east,north in degrees."""
+        min_x, min_y, max_x, max_y = self.get_country_box()
+        west, south = mercator_to_lon_lat(min_x, min_y)
+        east, north = mercator_to_lon_lat(max_x, max_y)
+        return ",".join(f"{value:.4f}" for value in (west, south, east, north))
+
+    def fetch_api_data(self, map_key, date):
+        # The map key is part of the URL, so neither the URL nor an exception
+        # that quotes it goes into the error a dashboard shows.
+        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{map_key}/{self.satellite}/{self.get_firms_area()}/{self.days}/{date}"  # noqa: E501
         try:
-            response = requests.get(url, timeout=10)
-            response.raise_for_status()
-            return response.text
-        except Exception as e:
-            print("Error fetching data:", e)
-            return b""
+            response = requests.get(url, timeout=30)
+        except requests.RequestException:
+            raise VisualizationError(
+                "Could not reach NASA FIRMS. Try again later."
+            ) from None
+        if not response.ok:
+            # FIRMS says why in a short line of text, such as "Invalid MAP_KEY."
+            # TethysDash removes the key from any error it shows, should FIRMS
+            # ever quote it.
+            reason = " ".join(response.text.split())[:200]
+            if not reason or reason.startswith("<"):
+                reason = "Check the FIRMS map key and the other settings."
+            raise VisualizationError(
+                f"NASA FIRMS refused the request (HTTP {response.status_code}): "
+                f"{reason}"
+            )
+        return response.text
 
     def convert_api_to_geojson(self, data):
-        df = pd.read_csv(StringIO(data))
+        df = pd.read_csv(StringIO(data)) if data.strip() else pd.DataFrame()
+        if not {"latitude", "longitude"} <= set(df.columns):
+            raise VisualizationError(
+                "NASA FIRMS sent back no fire data to show. Check the FIRMS map key."
+            )
 
         has_no_data_color = False
 

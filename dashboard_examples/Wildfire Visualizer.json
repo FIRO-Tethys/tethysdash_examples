@@ -1,6 +1,6 @@
 {
   "name": "Wildfire Visualizer",
-  "description": "TethysDash version of Wildfire Visualizer",
+  "description": "Active fires from NASA FIRMS in and around a chosen country, satellite and date range, colored by detection confidence or fire radiative power. Needs a free NASA FIRMS map key, entered in the map's settings.",
   "accessGroups": [
     "public"
   ],
@@ -9,29 +9,40 @@
   "notes": "",
   "gridItems": [
     {
-      "i": "1",
+      "i": "8",
       "x": 0,
       "y": 0,
       "w": 100,
-      "h": 47,
+      "h": 10,
+      "source": "Text",
+      "args_string": {
+        "text": "<p>Active fires that the chosen satellite detected in and around the chosen country, from NASA FIRMS, over the chosen number of days ending on the chosen date. Each fire is colored by detection confidence or fire radiative power (Color Code).</p><p>The map needs a free NASA FIRMS map key. Request one at https://firms.modaps.eosdis.nasa.gov/api/map_key/ and it is emailed to you. Then edit this dashboard, open the map's settings, paste the key into firms_map_key, and save. Viewers never see the key.</p>"
+      },
+      "metadata_string": {
+        "backgroundColor": "#eef2f6"
+      }
+    },
+    {
+      "i": "1",
+      "x": 0,
+      "y": 10,
+      "w": 100,
+      "h": 44,
       "source": "wildfire_visualizer_map",
       "args_string": {
         "satellite": "${Satellite}",
         "days": "${Days}",
         "date": "${Date}",
         "color_code": "${Color Code}",
-        "country": "${Country}"
+        "country": "${Country}",
+        "firms_map_key": ""
       },
-      "metadata_string": {
-        "customMessaging": {
-          "error": "Failed to get data. Try again."
-        }
-      }
+      "metadata_string": {}
     },
     {
       "i": "7",
       "x": 80,
-      "y": 0,
+      "y": 10,
       "w": 20,
       "h": 26,
       "source": "Text",
@@ -45,7 +56,7 @@
     {
       "i": "2",
       "x": 80,
-      "y": 0,
+      "y": 10,
       "w": 20,
       "h": 6,
       "source": "Variable Input",
@@ -59,7 +70,7 @@
     {
       "i": "6",
       "x": 80,
-      "y": 5,
+      "y": 15,
       "w": 20,
       "h": 6,
       "source": "Variable Input",
@@ -73,7 +84,7 @@
     {
       "i": "5",
       "x": 80,
-      "y": 10,
+      "y": 20,
       "w": 20,
       "h": 6,
       "source": "Variable Input",
@@ -87,7 +98,7 @@
     {
       "i": "3",
       "x": 80,
-      "y": 15,
+      "y": 25,
       "w": 20,
       "h": 6,
       "source": "Variable Input",
@@ -101,14 +112,14 @@
     {
       "i": "4",
       "x": 80,
-      "y": 20,
+      "y": 30,
       "w": 20,
       "h": 6,
       "source": "Variable Input",
       "args_string": {
         "variable_name": "Date",
         "variable_options_source": "date",
-        "initial_value": "07/11/2025"
+        "initial_value": "now"
       },
       "metadata_string": {}
     }

@@ -1,40 +1,36 @@
-from intake.source import base
-import json
-import os
 from datetime import datetime, timedelta
-from sodapy import Socrata
-from .utilities import run_query
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-extents_path = os.path.join(script_dir, "borough_extents.json")
+from tethysapp.tethysdash.exceptions import VisualizationError
+from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
+
+from .utilities import load_borough_extents, resolve_date, run_query
+
+BOROUGHS = list(load_borough_extents())
 
 
-class Chart(base.DataSource):
-    container = "python"
-    version = "0.0.1"
+class Chart(TethysDashPlugin):
     name = "nyc_car_theft_chart"
-    visualization_args = {
-        "borough": list(json.load(open(extents_path)).keys()),
+    args = {
+        "borough": BOROUGHS,
         "start": "date",
         "end": "date",
         "sort_by": ["Day", "Week", "Month"],
     }
-    visualization_tags = ["nyc", "car", "theft", "chart"]
-    visualization_description = ""
-    visualization_group = "NYC Car Theft"
-    visualization_label = "Car Theft Stats Chart"
-    visualization_type = "plotly"
-    _user_parameters = []
+    tags = ["nyc", "car", "theft", "chart"]
+    description = "Car thefts in a New York City borough by day, week or month"
+    group = "NYC Car Theft"
+    label = "Car Theft Stats Chart"
+    type = "plotly"
 
-    def __init__(self, borough, start, end, sort_by, metadata=None, **kwargs):
-        self.borough = borough
-        self.start_date = start
-        self.end_date = end
-        self.sort_by = sort_by
-        super().__init__(metadata=metadata)
+    def run(self):
+        # An arg bound to a variable input takes whatever value a viewer's
+        # request sends, so check it before it goes into the query.
+        if self.borough not in BOROUGHS:
+            raise VisualizationError(f"Unknown borough: {self.borough}")
 
-    def read(self):
-        query_results = run_query(self.borough, self.start_date, self.end_date)
+        start, end = resolve_date(self.start), resolve_date(self.end)
+        self.send_update("Querying NYC Open Data")
+        query_results = run_query(self.borough, start, end)
         x_values, y_values = self.group_graph_results(query_results)
         data = [
             {
@@ -45,7 +41,10 @@ class Chart(base.DataSource):
         ]
 
         layout = {
-            "title": f"Car Theft in {self.borough.capitalize()} from {self.start_date} to {self.end_date}",
+            "title": (
+                f"Car Theft in {self.borough} from {start:%m/%d/%Y} "
+                f"to {end:%m/%d/%Y}"
+            ),
             "yaxis": {"title": "Number of Car Thefts"},
         }
 

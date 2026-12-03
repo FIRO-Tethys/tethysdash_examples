@@ -1,56 +1,51 @@
-from intake.source import base
+from datetime import datetime
 import json
 import os
-from datetime import datetime
-from .utilities import run_query
+
+from tethysapp.tethysdash.exceptions import VisualizationError
+from tethysapp.tethysdash.plugin_helpers import TethysDashPlugin
+
+from .utilities import load_borough_extents, resolve_date, run_query
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 boundaries_path = os.path.join(script_dir, "borough_boundaries.geojson")
-extents_path = os.path.join(script_dir, "borough_extents.json")
+BOROUGH_EXTENTS = load_borough_extents()
 
 
-class Map(base.DataSource):
-    container = "python"
-    version = "0.0.1"
+class Map(TethysDashPlugin):
     name = "nyc_car_theft_map"
-    visualization_args = {
-        "borough": list(json.load(open(extents_path)).keys()),
+    args = {
+        "borough": list(BOROUGH_EXTENTS),
         "start": "date",
         "end": "date",
         "group_by": ["Time of day", "Day of week", "Month"],
     }
-    visualization_tags = ["nyc", "car", "theft", "map"]
-    visualization_description = ""
-    visualization_group = "NYC Car Theft"
-    visualization_label = "NYC Map"
-    visualization_type = "map"
-    _user_parameters = []
+    tags = ["nyc", "car", "theft", "map"]
+    description = "Car thefts in a New York City borough, colored by when they happened"
+    group = "NYC Car Theft"
+    label = "NYC Map"
+    type = "map"
 
-    def __init__(self, borough, start, end, group_by, metadata=None, **kwargs):
-        self.borough = borough
-        self.start_date = start
-        self.end_date = end
-        self.group_by = group_by
-        super().__init__(metadata=metadata)
-
-    def read(self):
-        script_dir = os.path.dirname(os.path.abspath(__file__))
-
-        # Build the full path to the file
-        file_path = os.path.join(script_dir, "borough_boundaries.geojson")
+    def run(self):
+        # An arg bound to a variable input takes whatever value a viewer's
+        # request sends, so check it before it goes into the query.
+        if self.borough not in BOROUGH_EXTENTS:
+            raise VisualizationError(f"Unknown borough: {self.borough}")
+        if self.group_by not in ("Time of day", "Day of week", "Month"):
+            raise VisualizationError(f"Unknown grouping: {self.group_by}")
 
         # Load GeoJSON data
-        with open(file_path) as f:
+        with open(boundaries_path) as f:
             geojson_data = json.load(f)
 
+        self.send_update("Querying NYC Open Data")
         theft_data = self.search_form()
         theft_geojson = {
             "type": "FeatureCollection",
             "crs": {
                 "type": "name",
-                "properties": {
-                    "name": "EPSG:4326"  # Use 4326 for latitude/longitude; 3857 is for projected meters
-                },
+                # EPSG:4326 for longitude/latitude; EPSG:3857 is projected meters
+                "properties": {"name": "EPSG:4326"},
             },
             "features": [
                 {
@@ -167,11 +162,13 @@ class Map(base.DataSource):
         }
 
     def get_map_extent(self):
-        return json.load(open(extents_path))[self.borough]
+        return BOROUGH_EXTENTS[self.borough]
 
     def search_form(self):
         # Run the query and color code the results based on the selected grouping option
-        query_results = run_query(self.borough, self.start_date, self.end_date)
+        query_results = run_query(
+            self.borough, resolve_date(self.start), resolve_date(self.end)
+        )
         color_coded_results = self.color_code_results(query_results)
 
         return color_coded_results

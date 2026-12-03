@@ -1,0 +1,137 @@
+{
+  "name": "River Forecast Viewer",
+  "description": "Click a river gauge on the NOAA RFC 5-day maximum forecast map to see its flood stages, its forecast hydrograph and its HEFS ensemble forecast. Uses only TethysDash's built-in visualizations.",
+  "accessGroups": [],
+  "unrestrictedPlacement": false,
+  "notes": "",
+  "gridItems": [
+    {
+      "i": "5",
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 7,
+      "source": "Text",
+      "args_string": {
+        "text": "<p>The map shows the highest stage each river gauge is forecast to reach in the next five days, from NOAA's River Forecast Centers. Click a gauge to see its flood stages, its forecast hydrograph and, where one is published, its HEFS ensemble forecast.</p>"
+      },
+      "metadata_string": {
+        "backgroundColor": "#eef2f6"
+      }
+    },
+    {
+      "i": "1",
+      "x": 0,
+      "y": 7,
+      "w": 50,
+      "h": 47,
+      "source": "Map",
+      "args_string": {
+        "baseMap": "https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer",
+        "layers": [
+          {
+            "configuration": {
+              "type": "ImageLayer",
+              "props": {
+                "name": "RFC 5-Day Max Forecast",
+                "source": {
+                  "type": "ESRI Image and Map Service",
+                  "props": {
+                    "url": "https://maps.water.noaa.gov/server/rest/services/rfc/rfc_max_forecast/MapServer"
+                  }
+                }
+              }
+            },
+            "attributeVariables": {
+              "Max Status - Forecast Trend": {
+                "nws_lid": "LID",
+                "nws_name": "Gauge",
+                "units": "Units",
+                "action_threshold": "Action Stage",
+                "minor_threshold": "Minor Stage",
+                "moderate_threshold": "Moderate Stage",
+                "major_threshold": "Major Stage",
+                "max_value": "Forecast Peak",
+                "max_status": "Peak Status",
+                "max_value_timestep": "Peak Time",
+                "issued_time": "Issued",
+                "hydrograph_link": "Hydrograph",
+                "hefs_link": "HEFS"
+              }
+            },
+            "omittedPopupAttributes": {
+              "Max Status - Forecast Trend": [
+                "geom",
+                "oid"
+              ]
+            }
+          }
+        ],
+        "layerControl": true,
+        "map_extent": {
+          "extent": "-10686671.11,4650301.84,4.5"
+        }
+      },
+      "metadata_string": {}
+    },
+    {
+      "i": "2",
+      "x": 50,
+      "y": 7,
+      "w": 50,
+      "h": 13,
+      "source": "Text",
+      "args_string": {
+        "text": "<h2>${Gauge} (${LID})</h2><p>Forecast peak: <b>${Forecast Peak} ${Units}</b> (${Peak Status}) at ${Peak Time}</p><p>Flood stages (${Units}): action ${Action Stage}, minor ${Minor Stage}, moderate ${Moderate Stage}, major ${Major Stage}</p><p>Forecast issued ${Issued}</p>"
+      },
+      "metadata_string": {
+        "border": {
+          "border": "1px solid #000000"
+        },
+        "customMessaging": {
+          "anyEmptyVariable": "Click a gauge on the map to see its forecast."
+        }
+      }
+    },
+    {
+      "i": "3",
+      "x": 50,
+      "y": 20,
+      "w": 25,
+      "h": 34,
+      "source": "Custom Image",
+      "args_string": {
+        "image_source": "${Hydrograph}"
+      },
+      "metadata_string": {
+        "border": {
+          "border": "1px solid #000000"
+        },
+        "customMessaging": {
+          "anyEmptyVariable": "Click a gauge on the map to see its hydrograph.",
+          "error": "No hydrograph is published for this gauge."
+        }
+      }
+    },
+    {
+      "i": "4",
+      "x": 75,
+      "y": 20,
+      "w": 25,
+      "h": 34,
+      "source": "Custom Image",
+      "args_string": {
+        "image_source": "${HEFS}"
+      },
+      "metadata_string": {
+        "border": {
+          "border": "1px solid #000000"
+        },
+        "customMessaging": {
+          "anyEmptyVariable": "Click a gauge on the map to see its HEFS ensemble forecast.",
+          "error": "No HEFS ensemble forecast is published for this gauge."
+        }
+      }
+    }
+  ]
+}
